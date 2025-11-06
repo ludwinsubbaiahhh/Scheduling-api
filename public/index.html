@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scheduling API - Available Time Slots</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      padding: 40px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 2em;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 0.95em;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #333;
+      font-weight: 500;
+      font-size: 0.9em;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 6px;
+      font-size: 1em;
+      transition: border-color 0.3s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .bookings-section {
+      margin-top: 30px;
+      padding-top: 30px;
+      border-top: 2px solid #f0f0f0;
+    }
+
+    .booking-item {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      align-items: center;
+    }
+
+    .booking-item input {
+      flex: 1;
+    }
+
+    .btn {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 6px;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.3s;
+      font-weight: 500;
+    }
+
+    .btn:hover {
+      background: #5568d3;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+
+    .btn-danger {
+      background: #dc3545;
+    }
+
+    .btn-danger:hover {
+      background: #c82333;
+    }
+
+    .btn-small {
+      padding: 8px 16px;
+      font-size: 0.85em;
+    }
+
+    .results {
+      margin-top: 30px;
+      padding-top: 30px;
+      border-top: 2px solid #f0f0f0;
+    }
+
+    .results h2 {
+      color: #333;
+      margin-bottom: 15px;
+      font-size: 1.5em;
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .slot-card {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      border-left: 4px solid #667eea;
+      font-size: 0.9em;
+    }
+
+    .slot-time {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .error {
+      background: #fee;
+      color: #c33;
+      padding: 15px;
+      border-radius: 6px;
+      margin-top: 20px;
+      border-left: 4px solid #dc3545;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #666;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+
+    .empty-state-icon {
+      font-size: 3em;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📅 Available Time Slots</h1>
+    <p class="subtitle">Find available appointment slots based on working hours and existing bookings</p>
+
+    <form id="slotForm">
+      <div class="form-group">
+        <label for="startTime">Start Time (HH:MM)</label>
+        <input type="text" id="startTime" name="startTime" value="09:00" placeholder="09:00" required>
+      </div>
+
+      <div class="form-group">
+        <label for="endTime">End Time (HH:MM)</label>
+        <input type="text" id="endTime" name="endTime" value="17:00" placeholder="17:00" required>
+      </div>
+
+      <div class="form-group">
+        <label for="slotDuration">Slot Duration (minutes)</label>
+        <input type="number" id="slotDuration" name="slotDuration" value="30" min="1" required>
+      </div>
+
+      <div class="bookings-section">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+          <label style="margin-bottom: 0;">Existing Bookings</label>
+          <button type="button" class="btn btn-secondary btn-small" onclick="addBooking()">+ Add Booking</button>
+        </div>
+        <div id="bookingsContainer">
+          <div class="booking-item">
+            <input type="text" class="booking-start" placeholder="10:00" value="10:00">
+            <span>to</span>
+            <input type="text" class="booking-end" placeholder="10:30" value="10:30">
+            <button type="button" class="btn btn-danger btn-small" onclick="removeBooking(this)">Remove</button>
+          </div>
+          <div class="booking-item">
+            <input type="text" class="booking-start" placeholder="12:00" value="12:00">
+            <span>to</span>
+            <input type="text" class="booking-end" placeholder="12:30" value="12:30">
+            <button type="button" class="btn btn-danger btn-small" onclick="removeBooking(this)">Remove</button>
+          </div>
+          <div class="booking-item">
+            <input type="text" class="booking-start" placeholder="15:00" value="15:00">
+            <span>to</span>
+            <input type="text" class="booking-end" placeholder="15:30" value="15:30">
+            <button type="button" class="btn btn-danger btn-small" onclick="removeBooking(this)">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn" style="width: 100%; margin-top: 20px;">Find Available Slots</button>
+    </form>
+
+    <div id="results" class="results" style="display: none;">
+      <h2>Available Slots</h2>
+      <div id="slotsContainer"></div>
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3000/api/available-slots';
+
+    function addBooking() {
+      const container = document.getElementById('bookingsContainer');
+      const div = document.createElement('div');
+      div.className = 'booking-item';
+      div.innerHTML = `
+        <input type="text" class="booking-start" placeholder="HH:MM">
+        <span>to</span>
+        <input type="text" class="booking-end" placeholder="HH:MM">
+        <button type="button" class="btn btn-danger btn-small" onclick="removeBooking(this)">Remove</button>
+      `;
+      container.appendChild(div);
+    }
+
+    function removeBooking(button) {
+      const container = document.getElementById('bookingsContainer');
+      if (container.children.length > 1) {
+        button.parentElement.remove();
+      } else {
+        alert('You must have at least one booking entry (can be empty)');
+      }
+    }
+
+    document.getElementById('slotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const startTime = document.getElementById('startTime').value;
+      const endTime = document.getElementById('endTime').value;
+      const slotDuration = parseInt(document.getElementById('slotDuration').value);
+
+      // Collect bookings
+      const bookings = [];
+      const bookingItems = document.querySelectorAll('.booking-item');
+      bookingItems.forEach(item => {
+        const start = item.querySelector('.booking-start').value.trim();
+        const end = item.querySelector('.booking-end').value.trim();
+        if (start && end) {
+          bookings.push({ start, end });
+        }
+      });
+
+      // Hide previous results
+      document.getElementById('results').style.display = 'none';
+      document.getElementById('error').style.display = 'none';
+
+      // Show loading
+      const slotsContainer = document.getElementById('slotsContainer');
+      slotsContainer.innerHTML = '<div class="loading">Loading...</div>';
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            start_time: startTime,
+            end_time: endTime,
+            slot_duration: slotDuration,
+            bookings: bookings,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'An error occurred');
+        }
+
+        // Display results
+        displayResults(data.available_slots);
+      } catch (error) {
+        document.getElementById('error').textContent = error.message;
+        document.getElementById('error').style.display = 'block';
+        document.getElementById('results').style.display = 'none';
+      }
+    });
+
+    function displayResults(slots) {
+      const resultsDiv = document.getElementById('results');
+      const slotsContainer = document.getElementById('slotsContainer');
+
+      if (slots.length === 0) {
+        slotsContainer.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <p>No available slots found</p>
+          </div>
+        `;
+      } else {
+        slotsContainer.innerHTML = `
+          <div class="slots-grid">
+            ${slots.map(slot => `
+              <div class="slot-card">
+                <div class="slot-time">${slot.start} - ${slot.end}</div>
+              </div>
+            `).join('')}
+          </div>
+          <p style="margin-top: 15px; color: #666; font-size: 0.9em;">
+            Found ${slots.length} available slot${slots.length !== 1 ? 's' : ''}
+          </p>
+        `;
+      }
+
+      resultsDiv.style.display = 'block';
+    }
+  </script>
+</body>
+</html>
+
